@@ -215,6 +215,15 @@ const en = {
   'tracking.aiCalls': 'AI calls since your order: {count}',
   'guide.viewingOneRestaurant': 'Behtafood AI is viewing 1 restaurant…',
   'superseded.message': 'Replaced by a newer quote.',
+  'report.link': 'Report this reply',
+  'report.question': 'What is wrong with this reply?',
+  'report.wrong': 'Wrong or misleading',
+  'report.offensive': 'Offensive',
+  'report.unsafe': 'Unsafe',
+  'report.other': 'Something else',
+  'report.sending': 'Sending your report…',
+  'report.sent': 'Thank you. Our team will review this reply.',
+  'report.failed': 'We could not send your report. Tap a reason to try again.',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -406,6 +415,15 @@ const pcm: Table = {
   'tracking.aiCalls': 'AI calls since your order: {count}',
   'guide.viewingOneRestaurant': 'Behtafood AI dey look 1 restaurant…',
   'superseded.message': 'New price don replace am.',
+  'report.link': 'Report this reply',
+  'report.question': 'Wetin dey wrong with this reply?',
+  'report.wrong': 'E no correct or e dey mislead',
+  'report.offensive': 'E dey insult person',
+  'report.unsafe': 'E no safe',
+  'report.other': 'Another thing',
+  'report.sending': 'We dey send your report…',
+  'report.sent': 'Thank you. Our team go check this reply.',
+  'report.failed': 'We no fit send your report. Tap one reason again.',
 };
 
 const yo: Table = {
@@ -594,6 +612,15 @@ const yo: Table = {
   'tracking.aiCalls': 'Ìpè AI láti ìgbà àṣẹ rẹ: {count}',
   'guide.viewingOneRestaurant': 'Behtafood AI ń wo ilé oúnjẹ kan…',
   'superseded.message': 'Iye owó tuntun ti rọ́pò rẹ̀.',
+  'report.link': 'Jábọ̀ èsì yìí',
+  'report.question': 'Kí ló burú nínú èsì yìí?',
+  'report.wrong': 'Kò tọ̀nà tàbí ó ń ṣini lọ́nà',
+  'report.offensive': 'Ó ń ṣẹ̀ èèyàn',
+  'report.unsafe': 'Ó léwu',
+  'report.other': 'Nǹkan mìíràn',
+  'report.sending': 'À ń fi ìjábọ̀ rẹ ránṣẹ́…',
+  'report.sent': 'A dúpẹ́. Ẹgbẹ́ wa yóò ṣàyẹ̀wò èsì yìí.',
+  'report.failed': 'A kò lè fi ìjábọ̀ rẹ ránṣẹ́. Tẹ ìdí kan láti gbìyànjú lẹ́ẹ̀kansí.',
 };
 
 const ha: Table = {
@@ -782,6 +809,15 @@ const ha: Table = {
   'tracking.aiCalls': 'Kiran AI tun bayan odarka: {count}',
   'guide.viewingOneRestaurant': 'Behtafood AI yana duba gidan abinci 1…',
   'superseded.message': 'Sabon farashi ya maye gurbinsa.',
+  'report.link': 'Kai rahoton wannan amsa',
+  'report.question': 'Me ke damun wannan amsa?',
+  'report.wrong': 'Ba daidai ba ko yana yaudara',
+  'report.offensive': 'Mai cin mutunci',
+  'report.unsafe': 'Mai hatsari',
+  'report.other': 'Wani abu daban',
+  'report.sending': 'Ana aika rahotonka…',
+  'report.sent': 'Mun gode. Ƙungiyarmu za ta duba wannan amsa.',
+  'report.failed': 'Ba mu iya aika rahotonka ba. Danna dalili don sake gwadawa.',
 };
 
 const ig: Table = {
@@ -970,6 +1006,15 @@ const ig: Table = {
   'tracking.aiCalls': 'Oku AI kemgbe ihe i tụrụ: {count}',
   'guide.viewingOneRestaurant': 'Behtafood AI na-ele otu ụlọ nri…',
   'superseded.message': 'Ọnụahịa ọhụrụ dochiri ya.',
+  'report.link': 'Kọọ akụkọ banyere azịza a',
+  'report.question': 'Gịnị bụ nsogbu azịza a?',
+  'report.wrong': 'Ọ bụghị eziokwu ma ọ bụ na-eduhie',
+  'report.offensive': 'Ọ na-akparị mmadụ',
+  'report.unsafe': 'O nwere ihe egwu',
+  'report.other': 'Ihe ọzọ',
+  'report.sending': 'Anyị na-eziga akụkọ gị…',
+  'report.sent': 'Daalụ. Ndị otu anyị ga-enyocha azịza a.',
+  'report.failed': 'Anyị enweghị ike iziga akụkọ gị. Pịa otu ihe kpatara ya ka ịnwaa ọzọ.',
 };
 
 export const TRANSLATIONS: Record<UiLanguage, Table> = { en, pcm, yo, ha, ig };

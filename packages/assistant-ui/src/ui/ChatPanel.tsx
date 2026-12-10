@@ -12,7 +12,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { latestChoicePrompt, timelineRows, type ConversationState, type Turn } from '../logic/conversation';
+import { canReport, latestChoicePrompt, timelineRows, type ConversationState, type Turn } from '../logic/conversation';
+import { REPORT_REASONS, type ReportReason } from '../logic/client';
 import type { AssistantLanguage } from '../logic/language';
 import { typingStatus, typingVisible } from '../logic/motion';
 import type { ApprovalCardState } from '../logic/approval';
@@ -331,7 +332,51 @@ function TurnView({ turn, cards, tracking, controller, now, dishes, onOpenOrder,
               />
             </FadeSlideIn>
           ) : null}
+          {reply ? <ReportReply turn={turn} onReport={(r) => void controller.reportReply(turn.id, r)} /> : null}
         </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * "Report this reply" under a finished reply: a small link, then the reasons.
+ * The server copies the reply text itself; nothing the customer typed is sent.
+ */
+function ReportReply({ turn, onReport }: { turn: Turn; onReport: (reason: ReportReason) => void }) {
+  const { colors, fonts } = useAssistantTheme();
+  const { t } = useI18n();
+  const [choosing, setChoosing] = useState(false);
+  const small = [styles.reportText, { fontFamily: fonts.regular, color: colors.greyDark }];
+  if (turn.report === 'sent') return <Text style={small} accessibilityLiveRegion="polite">{t('report.sent')}</Text>;
+  if (turn.report === 'sending') return <Text style={small}>{t('report.sending')}</Text>;
+  if (!canReport(turn)) return null;
+  if (!choosing) {
+    return (
+      <Pressable onPress={() => setChoosing(true)} accessibilityRole="button" hitSlop={8} style={styles.reportLink}>
+        <Ionicons name="flag-outline" size={13} color={colors.greyDark} />
+        <Text style={small}>{t('report.link')}</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={styles.reportBox}>
+      {turn.report === 'failed' ? <Text style={[small, { color: colors.error }]}>{t('report.failed')}</Text> : null}
+      <Text style={[styles.reportText, { fontFamily: fonts.semibold, color: colors.black }]}>{t('report.question')}</Text>
+      <View style={styles.reportChoices}>
+        {REPORT_REASONS.map((r) => (
+          <Pressable
+            key={r}
+            onPress={() => onReport(r)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.reportChip, { borderColor: colors.greyLight, backgroundColor: pressed ? colors.accent : colors.white }]}
+          >
+            <Text style={[styles.reportText, { fontFamily: fonts.medium, color: colors.black }]}>{t(`report.${r}`)}</Text>
+          </Pressable>
+        ))}
+        <Pressable onPress={() => setChoosing(false)} accessibilityRole="button" style={[styles.reportChip, { borderColor: 'transparent' }]}>
+          <Text style={small}>{t('buttons.cancel')}</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -367,4 +412,9 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 16 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   photoError: { fontSize: 12, paddingHorizontal: 12, paddingTop: 6 },
+  reportLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6 },
+  reportText: { fontSize: 12, lineHeight: 16, marginTop: 6 },
+  reportBox: { marginTop: 4 },
+  reportChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  reportChip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingBottom: 6 },
 });

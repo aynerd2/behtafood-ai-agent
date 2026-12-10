@@ -15,13 +15,15 @@ import {
   checkStarted,
   type ApprovalCardState,
 } from './approval';
-import { AgentApiError, type AgentClient } from './client';
+import { AgentApiError, REPORT_REASONS, type AgentClient, type ReportReason } from './client';
 import {
   applyRunEvents,
   askAgainMessage,
+  canReport,
   choiceMessage,
   initialState,
   latestChoicePrompt,
+  reportUpdated,
   startTurn,
   turnAccepted,
   turnFailed,
@@ -324,5 +326,21 @@ export class AssistantController {
     const prompt = latestChoicePrompt(this.#state);
     if (!prompt || !prompt.options.some((o) => o.name === option)) return;
     await this.send(choiceMessage(prompt, option));
+  }
+
+  /**
+   * "Report this reply": sends the run id and a reason; the server copies the
+   * reply text. Once sent it cannot be sent again; a failure can be retried.
+   */
+  async reportReply(turnId: string, reason: ReportReason): Promise<void> {
+    const turn = this.#state.turns.find((t) => t.id === turnId);
+    if (!turn || !canReport(turn) || !REPORT_REASONS.includes(reason)) return;
+    this.#conv((s) => reportUpdated(s, turnId, 'sending'));
+    try {
+      await this.#client.report(turn.runId!, reason);
+      this.#conv((s) => reportUpdated(s, turnId, 'sent'));
+    } catch {
+      this.#conv((s) => reportUpdated(s, turnId, 'failed'));
+    }
   }
 }

@@ -205,6 +205,15 @@ Button names (`buttons.*`) must match the server messages table below, because t
 | `tracking.aiCalls` | AI calls since your order: {count} | AI calls since your order: {count} | Ìpè AI láti ìgbà àṣẹ rẹ: {count} | Kiran AI tun bayan odarka: {count} | Oku AI kemgbe ihe i tụrụ: {count} |
 | `guide.viewingOneRestaurant` | Behtafood AI is viewing 1 restaurant… | Behtafood AI dey look 1 restaurant… | Behtafood AI ń wo ilé oúnjẹ kan… | Behtafood AI yana duba gidan abinci 1… | Behtafood AI na-ele otu ụlọ nri… |
 | `superseded.message` | Replaced by a newer quote. | New price don replace am. | Iye owó tuntun ti rọ́pò rẹ̀. | Sabon farashi ya maye gurbinsa. | Ọnụahịa ọhụrụ dochiri ya. |
+| `report.link` | Report this reply | Report this reply | Jábọ̀ èsì yìí | Kai rahoton wannan amsa | Kọọ akụkọ banyere azịza a |
+| `report.question` | What is wrong with this reply? | Wetin dey wrong with this reply? | Kí ló burú nínú èsì yìí? | Me ke damun wannan amsa? | Gịnị bụ nsogbu azịza a? |
+| `report.wrong` | Wrong or misleading | E no correct or e dey mislead | Kò tọ̀nà tàbí ó ń ṣini lọ́nà | Ba daidai ba ko yana yaudara | Ọ bụghị eziokwu ma ọ bụ na-eduhie |
+| `report.offensive` | Offensive | E dey insult person | Ó ń ṣẹ̀ èèyàn | Mai cin mutunci | Ọ na-akparị mmadụ |
+| `report.unsafe` | Unsafe | E no safe | Ó léwu | Mai hatsari | O nwere ihe egwu |
+| `report.other` | Something else | Another thing | Nǹkan mìíràn | Wani abu daban | Ihe ọzọ |
+| `report.sending` | Sending your report… | We dey send your report… | À ń fi ìjábọ̀ rẹ ránṣẹ́… | Ana aika rahotonka… | Anyị na-eziga akụkọ gị… |
+| `report.sent` | Thank you. Our team will review this reply. | Thank you. Our team go check this reply. | A dúpẹ́. Ẹgbẹ́ wa yóò ṣàyẹ̀wò èsì yìí. | Mun gode. Ƙungiyarmu za ta duba wannan amsa. | Daalụ. Ndị otu anyị ga-enyocha azịza a. |
+| `report.failed` | We could not send your report. Tap a reason to try again. | We no fit send your report. Tap one reason again. | A kò lè fi ìjábọ̀ rẹ ránṣẹ́. Tẹ ìdí kan láti gbìyànjú lẹ́ẹ̀kansí. | Ba mu iya aika rahotonka ba. Danna dalili don sake gwadawa. | Anyị enweghị ike iziga akụkọ gị. Pịa otu ihe kpatara ya ka ịnwaa ọzọ. |
 
 ## Server messages (redirects, refusals, errors, button names)
 
