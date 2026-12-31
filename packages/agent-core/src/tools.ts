@@ -538,7 +538,10 @@ async function run(name: string, args: Record<string, unknown>, env: ToolEnv): P
           const options = await port.getFulfilmentOptions(ctx, q.cart.restaurantId);
           if (options.pickup) pickupTotal = (await port.quoteOrder(ctx, { ...q.cart, fulfilment: 'pickup' })).totalNaira;
         }
-        const message = `The wallet balance ${naira(balance)} is less than the total ${naira(q.quote.totalNaira)}. Do not propose. Tell the customer customer_message, then offer pickup (if pickup_total_naira is given) or a cheaper item.`;
+        // Privacy: `result` goes to the outside model, so it says only that the
+        // wallet does not cover the order. The balance and the shortfall must
+        // never be added to it; the app shows the amount from label/labelParams.
+        const message = 'The wallet does not cover this order. Do not propose. Tell the customer customer_message, then offer pickup (if pickup_total_naira is given) or a cheaper item. You do not know the balance or how much is missing: never state or guess either.';
         return {
           ok: false,
           label: `Wallet short by ${naira(shortfall)}`,
@@ -547,10 +550,8 @@ async function run(name: string, args: Record<string, unknown>, env: ToolEnv): P
           result: {
             error: 'INSUFFICIENT_BALANCE',
             message,
-            wallet_balance_naira: balance,
-            total_naira: q.quote.totalNaira,
-            shortfall_naira: shortfall,
-            customer_message: serverMessage(env.language, 'walletShort', { amount: naira(shortfall) }),
+            wallet_covers_order: false,
+            customer_message: serverMessage(env.language, 'walletShort'),
             ...(pickupTotal !== undefined && pickupTotal < q.quote.totalNaira ? { pickup_total_naira: pickupTotal } : {}),
           },
         };

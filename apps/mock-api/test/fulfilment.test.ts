@@ -130,19 +130,37 @@ describe('wallet only', () => {
     assert.equal(r.card.walletBalanceNaira, AKARA + FOUNTAIN_FEE);
   });
 
-  test('short: no approval, the shortfall in the chosen language, and the cheaper pickup total offered', async () => {
+  test('short: no approval, a plain message in the chosen language, and the cheaper pickup total offered', async () => {
     const r = await run(flow(), { setup: setBalance(1250), language: 'ha' });
     assert.equal(r.card, undefined);
     const p = r.toolResults[2];
+    // The exact fields: anything new here is sent to the model.
+    assert.deepEqual(Object.keys(p).sort(), ['customer_message', 'error', 'message', 'pickup_total_naira', 'wallet_covers_order']);
     assert.equal(p.error, 'INSUFFICIENT_BALANCE');
-    assert.equal(p.wallet_balance_naira, 1250);
-    assert.equal(p.total_naira, AKARA + FOUNTAIN_FEE);
-    assert.equal(p.shortfall_naira, AKARA + FOUNTAIN_FEE - 1250);
-    assert.equal(p.customer_message, serverMessage('ha', 'walletShort', { amount: '₦150' }));
+    assert.equal(p.wallet_covers_order, false);
+    assert.equal(p.customer_message, serverMessage('ha', 'walletShort'));
     assert.equal(p.pickup_total_naira, AKARA);
+    // The app still gets the amount, for its own screen.
     assert.equal(r.steps.at(-1).labelKey, 'step.walletShort');
+    assert.deepEqual(r.steps.at(-1).labelParams, { amount: '₦150' });
     assert.equal(r.h.port.orders.length, 0);
   });
+
+  for (const language of ['en', 'pcm', 'yo', 'ha', 'ig'] as const) {
+    test(`the balance and the shortfall never reach the model, short or enough (${language})`, async () => {
+      // 1,400 to pay. Short: 1,063 in the wallet, 337 missing. Enough: 7,319.
+      for (const [balance, secrets] of [[1063, ['1063', '337']], [7319, ['7319', '5919']]] as const) {
+        const r = await run(flow(), { setup: setBalance(balance), language });
+        const { requests } = r.h.agent.model as FnModel;
+        assert.equal(requests.length, 4);
+        // Call ids are random, so they are left out; commas are dropped to catch 1,063 too.
+        const sent = JSON.stringify(requests, (k, v) => (k === 'id' || k === 'tool_call_id' || k === 'proposal_id' ? undefined : v))
+          .replace(/\\?"proposal_id\\?":\\?"[^"\\]*\\?"/g, '').replace(/,(?=\d{3})/g, '');
+        for (const secret of secrets) assert.ok(!sent.includes(secret), `${secret} was sent to the model`);
+        assert.doesNotMatch(sent, /wallet_?balance|shortfall/i);
+      }
+    });
+  }
 
   test('pickup approval places one pickup order at the quoted total; a second approve places nothing new', async () => {
     const r = await run(flow('pickup'), { setup: setBalance(5000) });
@@ -157,10 +175,11 @@ describe('wallet only', () => {
     assert.equal(r.h.port.wallet('cus_ada'), 5000 - AKARA);
   });
 
-  test('the wallet-only message exists in every language', () => {
+  test('the wallet messages exist in every language, and the short one has no amount', () => {
     for (const lang of ['en', 'pcm', 'yo', 'ha', 'ig'] as const) {
       assert.ok(SERVER_MESSAGES[lang].walletOnly);
-      assert.match(SERVER_MESSAGES[lang].walletShort, /\{amount\}/);
+      assert.ok(SERVER_MESSAGES[lang].walletShort);
+      assert.doesNotMatch(SERVER_MESSAGES[lang].walletShort, /[{}₦\d]/);
       assert.ok(SERVER_MESSAGES[lang].addAddress);
     }
   });
