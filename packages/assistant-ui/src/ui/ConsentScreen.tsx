@@ -3,11 +3,12 @@
 // stores the answer and shows this before the first chat.
 
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TranslationKey } from '../i18n/translations';
 import { AssistantI18nProvider, useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 export interface ConsentScreenProps {
@@ -44,7 +45,7 @@ function ConsentBody({ onAgree, onDecline, onOpenPrivacyPolicy }: ConsentScreenP
         <View style={[styles.badge, { backgroundColor: colors.accent }]}>
           <Ionicons name="sparkles" size={22} color={colors.primary} />
         </View>
-        <Text style={[styles.title, { fontFamily: fonts.bold, color: colors.black }]}>{t('consent.title')}</Text>
+        <Text style={[styles.title, { fontFamily: fonts.heading ?? fonts.bold, color: colors.black }]}>{t('consent.title')}</Text>
         {POINTS.map((p) => (
           <View key={p.key} style={styles.point}>
             <Ionicons name={p.icon} size={20} color={colors.primary} style={styles.icon} />

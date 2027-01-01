@@ -3,11 +3,12 @@
 // AI calls since the order (it stays at 0: tracking uses no model).
 
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { openDelay, trackingRows, type ReminderParty, type TrackingState } from '../logic/tracking';
 import { ActionTimeline } from './ActionTimeline';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 const REMIND_KEY = { vendor: 'tracking.remindVendor', rider: 'tracking.remindRider' } as const satisfies Record<ReminderParty, string>;

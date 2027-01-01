@@ -1,9 +1,10 @@
 // Chat | Guided switch, shown in the chat header and on the guided bar.
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { GuideMode } from '../logic/guidedMode';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 export function ModeToggle({ mode, onChange, compact = false }: { mode: GuideMode; onChange: (m: GuideMode) => void; compact?: boolean }) {

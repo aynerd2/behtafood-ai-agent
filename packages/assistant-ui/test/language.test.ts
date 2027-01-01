@@ -72,6 +72,7 @@ describe('every chat message carries the language', () => {
         sent.push(language);
         return { runId: 'run', sessionId: null };
       },
+      pass: async () => null,
       events: async () => ({ finished: true, events: [] }),
     } as unknown as AgentClient;
     const c = new AssistantController({ client, sleep: async () => {}, now: () => NOW });

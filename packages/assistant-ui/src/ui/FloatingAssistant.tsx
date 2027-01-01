@@ -42,6 +42,8 @@ export interface FloatingAssistantProps {
   onSignInRequired?: () => void;
   /** Open the app's own order screen for a placed order. */
   onOpenOrder?: (orderId: string) => void;
+  /** Open the app's own wallet screen, to add money for the assistant pass. */
+  onFundWallet?: () => void;
   /** Offer Guided mode (off by default). Needs onNavigate too. */
   guidedEnabled?: boolean;
   /** Open one of the app's own screens for guided mode. */
@@ -75,6 +77,7 @@ function FloatingAssistantInner({
   canUse,
   onSignInRequired,
   onOpenOrder,
+  onFundWallet,
   guidedEnabled = false,
   onNavigate,
   initialMode = 'guided',
@@ -143,6 +146,13 @@ function FloatingAssistantInner({
 
   useEffect(() => session.setOpen(open && canUse), [session, open, canUse]);
 
+  // The fee and the pass are read each time the assistant opens, and forgotten
+  // when the customer signs out.
+  useEffect(() => {
+    if (!canUse) controller.resetPass();
+    else if (open) void controller.refreshPass();
+  }, [controller, open, canUse]);
+
   const setMode = (m: GuideMode) => {
     setModeState(m);
     session.setMode(m);
@@ -165,6 +175,18 @@ function FloatingAssistantInner({
       }
     : undefined;
 
+  // The panel closes first, so a second quick tap finds it closed.
+  const openRef = useRef(open);
+  openRef.current = open;
+  const fundWallet = onFundWallet
+    ? () => {
+        if (!openRef.current) return;
+        openRef.current = false;
+        setOpen(false);
+        onFundWallet();
+      }
+    : undefined;
+
   return (
     <>
       {visible && !open ? (
@@ -178,13 +200,14 @@ function FloatingAssistantInner({
         </Pressable>
       ) : null}
       {open && canUse && guidedAvailable && mode === 'guided' ? (
-        <GuidedPanel controller={controller} session={session} onModeChange={setMode} onClose={() => setOpen(false)} onOpenOrder={openOrder} fly={fly} />
+        <GuidedPanel controller={controller} session={session} onModeChange={setMode} onClose={() => setOpen(false)} onOpenOrder={openOrder} onFundWallet={fundWallet} fly={fly} />
       ) : null}
       <Modal visible={open && canUse && (!guidedAvailable || mode === 'chat')} animationType="slide" onRequestClose={() => setOpen(false)}>
         <ChatPanel
           controller={controller}
           onClose={() => setOpen(false)}
           onOpenOrder={openOrder}
+          onFundWallet={fundWallet}
           mode={guidedAvailable ? mode : undefined}
           onModeChange={guidedAvailable ? setMode : undefined}
           onLanguageChange={onLanguageChange}

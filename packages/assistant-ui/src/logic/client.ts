@@ -1,7 +1,8 @@
 // HTTP client for the agent endpoints. Every call carries the customer's own
 // login token; the app never holds any model key.
 //
-//   POST {api}/agent/chat                   -> { runId, sessionId }  (sends language)
+//   GET  {api}/agent/pass                   -> the wallet fee and the running pass (404: no passes here)
+//   POST {api}/agent/chat                   -> { runId, sessionId }  (sends language, and the agreed pass terms)
 //   GET  {api}/agent/runs/:id/events?after=N -> { finished, events }
 //   POST {api}/agent/approve                -> ApproveResult
 //   POST {api}/agent/check                  -> CheckResult (read-only)
@@ -13,6 +14,7 @@
 //        assistant is switched off)
 
 import type { AssistantLanguage } from './language';
+import { parsePass, type PassAnswer, type PassTerms } from './pass';
 import type { ReminderParty, ReminderResult, TrackingSnapshot } from './tracking';
 import type { ApproveResult, CheckResult, StoredEvent } from './types';
 
@@ -23,6 +25,8 @@ export class AgentApiError extends Error {
     readonly kind: AgentApiErrorKind,
     message: string,
     readonly status?: number,
+    /** The server's own refusal code, e.g. AI_PASS_LOW_BALANCE. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'AgentApiError';
@@ -33,8 +37,11 @@ export interface AgentClient {
   /**
    * One message, optionally with one photo (a JPEG or PNG data URL, at most
    * 1.5 MB), in the chosen reply language (Auto when not given).
+   * `acceptedPass`: the terms the customer agreed to, when no pass is running.
    */
-  chat(text: string, sessionId?: string, imageDataUrl?: string, language?: AssistantLanguage): Promise<{ runId: string; sessionId: string | null }>;
+  chat(text: string, sessionId?: string, imageDataUrl?: string, language?: AssistantLanguage, acceptedPass?: PassTerms): Promise<{ runId: string; sessionId: string | null }>;
+  /** The fee and the running pass, or null when this server has no passes. */
+  pass(): Promise<PassAnswer | null>;
   events(runId: string, after: number): Promise<{ finished: boolean; events: StoredEvent[] }>;
   approve(proposalId: string): Promise<ApproveResult>;
   cancel(proposalId: string): Promise<{ cancelled: boolean }>;
@@ -84,7 +91,7 @@ export function createAgentClient(opts: AgentClientOptions): AgentClient {
   const doFetch = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 30_000;
 
-  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ data: unknown; serverNow?: number }> {
     const token = await opts.getToken();
     if (!token) throw new AgentApiError('signed_out', DEFAULT_MESSAGES.signed_out);
     // AbortSignal.timeout is not available on every React Native engine.
@@ -108,13 +115,15 @@ export function createAgentClient(opts: AgentClientOptions): AgentClient {
       const kind = kindFor(res.status);
       // Server text is shown only where it is meant for the customer.
       const useServerText = (kind === 'bad_request' || kind === 'rate_limited') && typeof json?.message === 'string';
-      throw new AgentApiError(kind, useServerText ? json.message : DEFAULT_MESSAGES[kind], res.status);
+      throw new AgentApiError(kind, useServerText ? json.message : DEFAULT_MESSAGES[kind], res.status, typeof json?.code === 'string' ? json.code : undefined);
     }
-    return json?.data as T;
+    const serverNow = Date.parse(res.headers?.get('date') ?? '');
+    return { data: json?.data, ...(Number.isNaN(serverNow) ? {} : { serverNow }) };
   }
+  const request = async <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> => (await call(method, path, body)).data as T;
 
   return {
-    chat: (text, sessionId, imageDataUrl, language) => {
+    chat: (text, sessionId, imageDataUrl, language, acceptedPass) => {
       const addressId = opts.getAddressId?.();
       return request('POST', '/agent/chat', {
         text,
@@ -122,7 +131,19 @@ export function createAgentClient(opts: AgentClientOptions): AgentClient {
         ...(sessionId ? { sessionId } : {}),
         ...(imageDataUrl ? { imageDataUrl } : {}),
         language: language ?? 'auto',
+        ...(acceptedPass ? { acceptedPass } : {}),
       });
+    },
+    pass: async () => {
+      try {
+        const { data, serverNow } = await call('GET', '/agent/pass');
+        const info = parsePass(data);
+        if (!info) throw new AgentApiError('server', DEFAULT_MESSAGES.server);
+        return { info, serverNow };
+      } catch (err) {
+        if (err instanceof AgentApiError && err.status === 404) return null;
+        throw err;
+      }
     },
     events: (runId, after) => request('GET', `/agent/runs/${encodeURIComponent(runId)}/events?after=${after}`),
     approve: (proposalId) => request('POST', '/agent/approve', { proposalId }),

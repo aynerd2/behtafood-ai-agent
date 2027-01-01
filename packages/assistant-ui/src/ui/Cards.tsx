@@ -4,11 +4,12 @@
 // never sees.
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CartCardData, ChoicePrompt, RestaurantCardData } from '../logic/conversation';
 import { choicesText, imageSource, naira } from '../logic/format';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 /** The API URL that relative image paths resolve against (FloatingAssistant provides it). */

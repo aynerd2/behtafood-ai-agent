@@ -3,13 +3,14 @@
 // question or choice. Stop is always on screen.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { latestChoicePrompt, timelineRows } from '../logic/conversation';
 import type { AssistantController } from '../logic/controller';
 import { choicesText, plainReply } from '../logic/format';
 import { guidedLayout, type GuideMode, type GuideSession } from '../logic/guidedMode';
+import { passGate } from '../logic/pass';
 import { latestTrackingLabel, openDelay } from '../logic/tracking';
 import { TrackingCard } from './TrackingCard';
 import { ApprovalCard } from './ApprovalCard';
@@ -17,7 +18,9 @@ import { ChoiceChips } from './Cards';
 import { useAssistantState, useNow } from './hooks';
 import { AssistantI18nProvider, useI18n } from './i18n';
 import { ModeToggle } from './ModeToggle';
+import { PassPanel, PassStatus } from './PassPanel';
 import { PhotoButton, PhotoPreview } from './PhotoAttach';
+import { Text, TextInput } from './Text';
 import { useAssistantTheme } from './theme';
 
 
@@ -27,6 +30,8 @@ export interface GuidedPanelProps {
   onModeChange: (m: GuideMode) => void;
   onClose: () => void;
   onOpenOrder?: (orderId: string) => void;
+  /** Opens the host app's wallet, to add money for the assistant pass. */
+  onFundWallet?: () => void;
   /** Dishes flying into the AI's cart (key changes per animation). */
   fly?: { key: string; label: string } | null;
 }
@@ -40,7 +45,7 @@ export function GuidedPanel(props: GuidedPanelProps) {
   );
 }
 
-function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrder, fly }: GuidedPanelProps) {
+function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrder, onFundWallet, fly }: GuidedPanelProps) {
   const { t, l } = useI18n();
   const SUGGESTIONS = [t('chip.2'), t('chip.1')];
   const { colors, fonts } = useAssistantTheme();
@@ -52,7 +57,8 @@ function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrd
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const auto = guidedLayout(state, now);
-  const sheet = auto === 'sheet' || expanded;
+  const canWrite = passGate(state.pass, now) === 'open';
+  const sheet = auto === 'sheet' || expanded || !canWrite;
   const turn = state.turns.at(-1);
   const prompt = latestChoicePrompt(state);
   const lastCart = turn?.carts.at(-1);
@@ -60,6 +66,15 @@ function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrd
   // the real tracking screen stays open beneath the bar.
   const placedIds = (turn?.proposalIds ?? []).map((id) => state.cards[id]?.order?.orderId).filter((x): x is string => !!x);
   const track = placedIds.length ? state.tracking[placedIds.at(-1)!] : undefined;
+
+  // A message that waited for the pass goes back in the box, for the customer to send.
+  useEffect(() => {
+    if (!canWrite || state.busy) return;
+    const held = controller.takeHeld();
+    if (!held) return;
+    setDraft((d) => d || held.text);
+    setPhoto((p) => p ?? held.photo ?? null);
+  }, [canWrite, state.busy, state.pass.held, controller]);
 
   // A new message collapses a manually expanded sheet back to the bar.
   useEffect(() => controller.onActivity((a) => a.type === 'turn_started' && setExpanded(false)), [controller]);
@@ -129,6 +144,7 @@ function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrd
             {controls}
           </View>
           {barLine}
+          <PassStatus pass={state.pass} now={now} />
           {lastCart ? (
             <Text numberOfLines={2} style={[styles.cartLine, { fontFamily: fonts.regular, color: colors.greyDark }]}>
               <Ionicons name="cart-outline" size={12} color={colors.primary} /> {t('guided.aiCart')}{' '}
@@ -176,6 +192,8 @@ function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrd
                   <Text style={[styles.hint, { fontFamily: fonts.regular, color: colors.greyMedium }]}>{t('guided.switchHint')}</Text>
                 ) : null}
               </ScrollView>
+              {canWrite ? (
+              <>
               {photo ? <PhotoPreview photo={photo} onRemove={() => setPhoto(null)} /> : null}
               {photoError ? <Text style={{ color: colors.error, fontFamily: fonts.regular, fontSize: 12, paddingBottom: 6 }}>{photoError}</Text> : null}
               <View style={[styles.inputRow, { borderTopColor: colors.greyLight }]}>
@@ -208,6 +226,10 @@ function GuidedPanelBody({ controller, session, onModeChange, onClose, onOpenOrd
                   <Ionicons name="arrow-up" size={18} color={colors.white} />
                 </Pressable>
               </View>
+              </>
+              ) : (
+                <PassPanel controller={controller} pass={state.pass} now={now} onFundWallet={onFundWallet} />
+              )}
             </>
           ) : null}
         </View>
