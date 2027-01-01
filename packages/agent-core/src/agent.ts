@@ -104,10 +104,13 @@ export class Agent {
    * Errors, limits and the fixed texts (redirect, health refusal, "couldn't
    * answer") are false. A host that charges for answers must charge on
    * `answered` alone.
+   *
+   * `paid`: the customer already paid for this answer, so the daily spend caps
+   * do not stop it. It is still metered, and the call limit still applies.
    */
   async handleMessage(
     ctx: CustomerContext,
-    input: { sessionId?: string; text: string; imageDataUrl?: string; language?: AssistantLanguage },
+    input: { sessionId?: string; text: string; imageDataUrl?: string; language?: AssistantLanguage; paid?: boolean },
     emit: (e: TimelineEvent) => void,
   ): Promise<{ sessionId: string; answered: boolean }> {
     const session = this.#session(ctx, input.sessionId);
@@ -170,8 +173,7 @@ export class Agent {
     const proposedThisTurn: string[] = [];
 
     for (let call = 0; call < this.#maxCalls; call++) {
-      const spend = this.usage.canSpend(ctx.customerId);
-      if (!spend.ok) {
+      if (!input.paid && !this.usage.canSpend(ctx.customerId).ok) {
         emit({ type: 'error', code: 'spend_cap', message: say('spendCap') });
         return finish();
       }

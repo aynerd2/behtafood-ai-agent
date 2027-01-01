@@ -26,6 +26,15 @@ describe('UsageMeter', () => {
     now += 2 * 60 * 60 * 1000;
     assert.deepEqual(m.canSpend('a'), { ok: true });
   });
+
+  test('the overall cap can change while running', () => {
+    let cap = 0.01;
+    const m = new UsageMeter({ globalDailyCapUsd: () => cap });
+    m.record({ customerId: 'a', sessionId: 's', model: 'muse-spark-1.3', usage: { promptTokens: 0, cachedTokens: 0, completionTokens: 3000, reasoningTokens: 0 } });
+    assert.deepEqual(m.canSpend('b'), { ok: false, reason: 'global_cap' });
+    cap = 20;
+    assert.deepEqual(m.canSpend('b'), { ok: true });
+  });
 });
 
 describe('RateLimiter', () => {

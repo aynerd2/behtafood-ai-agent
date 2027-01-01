@@ -35,8 +35,8 @@ export interface UsageMeterOptions {
   clock?: () => number;
   /** Per customer per UTC day. */
   customerDailyCapUsd?: number;
-  /** All customers per UTC day. */
-  globalDailyCapUsd?: number;
+  /** All customers per UTC day. A function is read at each check, for a cap that can change while running. */
+  globalDailyCapUsd?: number | (() => number);
 }
 
 export type SpendCheck = { ok: true } | { ok: false; reason: 'customer_cap' | 'global_cap' };
@@ -45,12 +45,13 @@ export class UsageMeter {
   readonly entries: UsageEntry[] = [];
   readonly #clock: () => number;
   readonly #customerCap: number;
-  readonly #globalCap: number;
+  readonly #globalCap: () => number;
 
   constructor(opts: UsageMeterOptions = {}) {
     this.#clock = opts.clock ?? Date.now;
     this.#customerCap = opts.customerDailyCapUsd ?? 0.5;
-    this.#globalCap = opts.globalDailyCapUsd ?? 5;
+    const globalCap = opts.globalDailyCapUsd ?? 5;
+    this.#globalCap = typeof globalCap === 'function' ? globalCap : () => globalCap;
   }
 
   record(e: { customerId: string; sessionId: string; model: string; usage: Usage }): UsageEntry {
@@ -71,7 +72,7 @@ export class UsageMeter {
   }
 
   canSpend(customerId: string): SpendCheck {
-    if (this.spentToday() >= this.#globalCap) return { ok: false, reason: 'global_cap' };
+    if (this.spentToday() >= this.#globalCap()) return { ok: false, reason: 'global_cap' };
     if (this.spentToday(customerId) >= this.#customerCap) return { ok: false, reason: 'customer_cap' };
     return { ok: true };
   }
