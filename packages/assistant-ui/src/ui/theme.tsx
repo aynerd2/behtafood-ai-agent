@@ -22,18 +22,21 @@ export interface AssistantFonts {
   medium: string;
   semibold: string;
   bold: string;
+  /** Screen titles. Defaults to bold. */
+  heading?: string;
   /**
-   * The reply text. Defaults to regular/bold; the Customer app passes Noto
-   * Sans, the one candidate that covers every Yoruba, Hausa and Igbo letter
-   * and tone mark (docs/sample-fonts.png).
+   * The font for one text, given its normal font. The Customer app keeps its own
+   * brand fonts and uses Noto Sans only for texts with letters they lack
+   * (Hausa, Yoruba and Igbo letters and tone marks).
    */
-  replyRegular?: string;
-  replyBold?: string;
+  pick?: (text: string, family: string) => string;
 }
 
 export interface AssistantTheme {
   colors: AssistantColors;
   fonts: AssistantFonts;
+  /** The most the phone's text-size setting may enlarge text. No limit when absent. */
+  maxFontScale?: number;
 }
 
 export const DEFAULT_THEME: AssistantTheme = {
@@ -60,13 +63,14 @@ export const DEFAULT_THEME: AssistantTheme = {
 export interface AssistantThemeInput {
   colors?: Partial<AssistantColors>;
   fonts?: Partial<AssistantFonts>;
+  maxFontScale?: number;
 }
 
 const ThemeContext = createContext<AssistantTheme>(DEFAULT_THEME);
 
 export function AssistantThemeProvider({ theme, children }: { theme?: AssistantThemeInput; children: ReactNode }) {
   const value = useMemo<AssistantTheme>(
-    () => ({ colors: { ...DEFAULT_THEME.colors, ...theme?.colors }, fonts: { ...DEFAULT_THEME.fonts, ...theme?.fonts } }),
+    () => ({ colors: { ...DEFAULT_THEME.colors, ...theme?.colors }, fonts: { ...DEFAULT_THEME.fonts, ...theme?.fonts }, maxFontScale: theme?.maxFontScale }),
     [theme],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

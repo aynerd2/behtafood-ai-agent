@@ -26,6 +26,9 @@ class FakeClient implements AgentClient {
     this.all = []; // each run has its own events, as on the server
     return { runId: `run_${this.chats.length}`, sessionId: null };
   }
+  async pass() {
+    return null; // a server without passes: everything here works as before
+  }
   async events(runId: string, after: number) {
     this.polls.push({ runId, after });
     const next = this.batches.shift();

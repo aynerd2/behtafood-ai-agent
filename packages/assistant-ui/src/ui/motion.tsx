@@ -5,8 +5,9 @@
 // native-driver animation cannot do, so it uses a short timer instead.
 
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { revealDurationMs, revealedLength } from '../logic/motion';
+import { Text } from './Text';
 
 /** True when the device asks for reduced motion. */
 export function useReduceMotion(): boolean {
@@ -130,7 +131,7 @@ export function RevealText({
   const done = shown >= text.length;
   return (
     <Pressable onPress={() => setSkipped(true)} disabled={done} accessibilityLabel={text} accessibilityHint={done ? undefined : hint}>
-      {done && renderDone ? renderDone() : <Text style={style}>{done ? text : text.slice(0, shown)}</Text>}
+      {done && renderDone ? renderDone() : <Text sample={text} style={style}>{done ? text : text.slice(0, shown)}</Text>}
     </Pressable>
   );
 }

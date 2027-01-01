@@ -2,12 +2,13 @@
 // picks, and the only button in the app that can start an assistant order.
 
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cardActions, effectiveStatus, minutesLeft, statusMessage, type ApprovalCardState, type ApprovalStatus } from '../logic/approval';
 import { choicesText, naira } from '../logic/format';
 import { Thumb } from './Cards';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 import type { TranslationKey } from '../i18n/translations';
 

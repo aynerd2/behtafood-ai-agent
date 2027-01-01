@@ -116,6 +116,11 @@ export function turnAccepted(s: ConversationState, turnId: string, r: { runId: s
   return r.sessionId ? { ...next, sessionId: r.sessionId } : next;
 }
 
+/** Takes back a message the server refused before answering (it is held for the pass instead). */
+export function turnRemoved(s: ConversationState, turnId: string): ConversationState {
+  return { ...s, turns: s.turns.filter((t) => t.id !== turnId) };
+}
+
 /** Only a finished reply from the server (it has a run) can be reported, once. */
 export function canReport(t: Turn): boolean {
   return !!t.runId && !!t.reply && t.status === 'finished' && t.report !== 'sending' && t.report !== 'sent';

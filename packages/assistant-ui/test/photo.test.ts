@@ -37,6 +37,9 @@ class PhotoClient {
     this.chats.push({ text, sessionId, imageDataUrl });
     return { runId: 'run_1', sessionId: null };
   }
+  async pass() {
+    return null;
+  }
   async events() {
     return { finished: true, events: [] };
   }

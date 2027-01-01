@@ -7,13 +7,14 @@
 // Behtafood customer app).
 
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { PHOTO_JPEG_QUALITY, PHOTO_MAX_EDGE, checkPhoto } from '../logic/photo';
 import { PREVIEW_SIZE, REMOVE_BUTTON_SIZE } from '../logic/photoLayout';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 // Draws the photo onto a canvas at the smaller size and returns a JPEG.

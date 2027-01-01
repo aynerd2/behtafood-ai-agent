@@ -2,11 +2,12 @@
 // every message; Yoruba, Hausa and Igbo carry a "beta" tag.
 
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LANGUAGE_OPTIONS, type AssistantLanguage } from '../logic/language';
 import { LANGUAGE_NAMES } from '../i18n/translations';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 export function LanguagePicker({ value, onChange, disabled }: { value: AssistantLanguage; onChange: (l: AssistantLanguage) => void; disabled?: boolean }) {

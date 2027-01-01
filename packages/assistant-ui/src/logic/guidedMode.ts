@@ -196,7 +196,7 @@ const NEEDS_CUSTOMER = new Set<ApprovalCardState['status']>(['awaiting', 'price_
  * screen shows). Sheet whenever the assistant needs the customer: nothing
  * asked yet, an approval card (at once, even mid-run), a question or a choice.
  */
-export function guidedLayout(state: Omit<AssistantState, 'language'>, _now: number): 'bar' | 'sheet' {
+export function guidedLayout(state: Omit<AssistantState, 'language' | 'pass'>, _now: number): 'bar' | 'sheet' {
   const turn = state.turns.at(-1);
   if (!turn) return 'sheet';
   if (turn.proposalIds.some((id) => NEEDS_CUSTOMER.has(state.cards[id]?.status ?? 'placed'))) return 'sheet';

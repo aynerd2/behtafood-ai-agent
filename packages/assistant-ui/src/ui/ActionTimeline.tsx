@@ -4,11 +4,12 @@
 // is running; a tick scales in when the server reports success.
 
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { TimelineRow } from '../logic/conversation';
 import { FadeSlideIn, PopIn } from './motion';
 import { useI18n } from './i18n';
+import { Text } from './Text';
 import { useAssistantTheme } from './theme';
 
 const ICONS = {

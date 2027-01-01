@@ -27,9 +27,26 @@ import {
   startTurn,
   turnAccepted,
   turnFailed,
+  turnRemoved,
   type ConversationState,
 } from './conversation';
 import { isAssistantLanguage, type AssistantLanguage } from './language';
+import {
+  PASS_BUSY,
+  PASS_BUSY_TEXT,
+  PASS_LOW_BALANCE,
+  PASS_NOT_ACCEPTED,
+  initialPass,
+  passCheckFailed,
+  passGate,
+  passLoaded,
+  passRefused,
+  passRunning,
+  sameTerms,
+  type HeldMessage,
+  type PassState,
+  type PassTerms,
+} from './pass';
 import { PHOTO_REFUSAL, checkPhoto } from './photo';
 import type { PlacedOrder, StoredEvent } from './types';
 import {
@@ -59,6 +76,8 @@ export interface AssistantState extends ConversationState {
   tracking: Record<string, TrackingState>;
   /** The reply language sent with every message. */
   language: AssistantLanguage;
+  /** The wallet pass: what the customer has, or must agree to first. */
+  pass: PassState;
 }
 
 export interface ControllerOptions {
@@ -91,6 +110,7 @@ export class AssistantController {
   readonly #maxPollMs: number;
   readonly #maxPollErrors: number;
   #turnSeq = 0;
+  #passSeq = 0;
   #disposed = false;
   readonly #trackInterval: number;
   readonly #maxTrackMs: number;
@@ -99,7 +119,7 @@ export class AssistantController {
 
   constructor(opts: ControllerOptions) {
     this.#client = opts.client;
-    this.#state = { ...initialState(), busy: false, tracking: {}, language: isAssistantLanguage(opts.language) ? opts.language : 'auto' };
+    this.#state = { ...initialState(), busy: false, tracking: {}, language: isAssistantLanguage(opts.language) ? opts.language : 'auto', pass: initialPass() };
     this.#sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.#now = opts.now ?? Date.now;
     this.#interval = opts.pollIntervalMs ?? 1000;
@@ -143,7 +163,11 @@ export class AssistantController {
   }
 
   #conv(fn: (s: ConversationState) => ConversationState): void {
-    this.#set((s) => ({ ...fn(s), busy: s.busy, tracking: s.tracking, language: s.language }));
+    this.#set((s) => ({ ...fn(s), busy: s.busy, tracking: s.tracking, language: s.language, pass: s.pass }));
+  }
+
+  #setPass(fn: (p: PassState) => PassState): void {
+    this.#set((s) => ({ ...s, pass: fn(s.pass) }));
   }
 
   #setTracking(orderId: string, fn: (t: TrackingState) => TrackingState): void {
@@ -213,13 +237,70 @@ export class AssistantController {
     if (isAssistantLanguage(language)) this.#set({ language });
   }
 
+  /** Reads the fee and the running pass. Only the newest check counts. */
+  async refreshPass(): Promise<void> {
+    const seq = ++this.#passSeq;
+    if (this.#state.pass.phase === 'failed') this.#setPass((p) => ({ ...p, phase: 'unknown' }));
+    try {
+      const answer = await this.#client.pass();
+      if (seq === this.#passSeq) this.#setPass((p) => passLoaded(p, answer, this.#now()));
+    } catch (err) {
+      const why = err instanceof AgentApiError ? err.message : LOST_CONNECTION;
+      if (seq === this.#passSeq) this.#setPass((p) => passCheckFailed(p, why, this.#now()));
+    }
+  }
+
+  /** Another customer may sign in next: forget this one's pass, agreement and waiting message. */
+  resetPass(): void {
+    this.#passSeq += 1;
+    this.#setPass(initialPass);
+  }
+
+  /**
+   * The customer tapped Agree on these exact terms. Sends the waiting message,
+   * if there is one. A second tap finds nothing left to agree to.
+   */
+  async acceptPass(terms: PassTerms): Promise<void> {
+    const { pass, busy } = this.#state;
+    if (passGate(pass, this.#now()) !== 'agree' || !sameTerms(terms, pass.info)) return;
+    const held = busy ? undefined : pass.held;
+    this.#setPass((p) => ({ ...p, accepted: terms, refused: undefined, ...(held ? { held: undefined } : {}) }));
+    if (held) await this.send(held.text, held.photo);
+  }
+
+  /** The waiting message, to put back in the message box. */
+  takeHeld(): HeldMessage | undefined {
+    const { held } = this.#state.pass;
+    if (held) this.#setPass((p) => ({ ...p, held: undefined }));
+    return held;
+  }
+
+  /** After a message: how many answers are left, and whether the agreement was used. */
+  async #afterSend(agreed: PassTerms | undefined): Promise<void> {
+    // A pass of one answer is over as soon as it is bought, so it never shows as
+    // running. Agreeing again is then always asked for.
+    if (agreed && agreed.answersPerPass <= 1) this.#setPass((p) => ({ ...p, accepted: undefined }));
+    if (this.#state.pass.info && !this.#disposed) await this.refreshPass();
+  }
+
   /** One message, optionally with one photo that the app has already resized. */
   async send(text: string, photo?: string): Promise<void> {
     const clean = text.trim();
     if ((!clean && !photo) || this.#state.busy) return;
+    if (this.#state.pass.phase !== 'ready') {
+      this.#set({ busy: true });
+      await this.refreshPass();
+      this.#set({ busy: false });
+    }
+    if (passGate(this.#state.pass, this.#now()) !== 'open') {
+      this.#setPass((p) => ({ ...p, held: { text: clean, ...(photo ? { photo } : {}) } }));
+      return;
+    }
+    const agreed = passRunning(this.#state.pass, this.#now()) ? undefined : this.#state.pass.accepted;
     const turnId = `turn_${++this.#turnSeq}`;
-    this.#set((s) => ({ ...startTurn(s, turnId, clean || PHOTO_ONLY_TEXT, photo), busy: true, tracking: s.tracking, language: s.language }));
+    this.#set((s) => ({ ...startTurn(s, turnId, clean || PHOTO_ONLY_TEXT, photo), busy: true, tracking: s.tracking, language: s.language, pass: s.pass }));
     this.#emit({ type: 'turn_started', turnId });
+    let checked = false;
     try {
       let runId: string;
       try {
@@ -227,16 +308,28 @@ export class AssistantController {
           this.#conv((s) => turnFailed(s, turnId, PHOTO_REFUSAL));
           return;
         }
-        const r = await this.#client.chat(clean, this.#state.sessionId, photo, this.#state.language);
+        const r = await this.#client.chat(clean, this.#state.sessionId, photo, this.#state.language, agreed);
         runId = r.runId;
         this.#conv((s) => turnAccepted(s, turnId, r));
       } catch (err) {
-        this.#conv((s) => turnFailed(s, turnId, err instanceof AgentApiError ? err.message : LOST_CONNECTION));
+        const code = err instanceof AgentApiError ? err.code : undefined;
+        if (code === PASS_LOW_BALANCE || code === PASS_NOT_ACCEPTED) {
+          this.#conv((s) => turnRemoved(s, turnId));
+          this.#setPass((p) => passRefused(p, code, { text: clean, ...(photo ? { photo } : {}) }));
+          checked = true;
+          await this.refreshPass();
+          return;
+        }
+        const why = err instanceof AgentApiError ? err.message : LOST_CONNECTION;
+        this.#conv((s) => turnFailed(s, turnId, code === PASS_BUSY ? PASS_BUSY_TEXT : why));
         return;
       }
       await this.#poll(turnId, runId);
     } finally {
+      // Still busy while checking, so one agreement never pays for two passes.
+      if (agreed && !checked) await this.#afterSend(agreed);
       this.#set({ busy: false });
+      if (!agreed && !checked) await this.#afterSend(undefined);
     }
   }
 

@@ -9,7 +9,7 @@
 // dish names and prices, tabular figures for prices.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canReport, latestChoicePrompt, timelineRows, type ConversationState, type Turn } from '../logic/conversation';
@@ -24,7 +24,9 @@ import { plainReply } from '../logic/format';
 import { formatReply } from '../logic/replyFormat';
 import { MAX_MESSAGE_CHARS, PHOTO_ONLY_TEXT } from '../logic/limits';
 import type { GuideMode } from '../logic/guidedMode';
+import { passGate } from '../logic/pass';
 import { ModeToggle } from './ModeToggle';
+import { PassPanel, PassStatus } from './PassPanel';
 import { PhotoButton, PhotoPreview } from './PhotoAttach';
 import { SentPhoto } from './PhotoView';
 import { ActionTimeline } from './ActionTimeline';
@@ -34,12 +36,15 @@ import { LanguagePicker } from './LanguagePicker';
 import { FadeSlideIn, RevealText, TypingDots } from './motion';
 import { useAssistantState, useNow } from './hooks';
 import { AssistantI18nProvider, useI18n } from './i18n';
+import { Text, TextInput } from './Text';
 import { useAssistantTheme } from './theme';
 
 export interface ChatPanelProps {
   controller: AssistantController;
   onClose: () => void;
   onOpenOrder?: (orderId: string) => void;
+  /** Opens the host app's wallet, to add money for the assistant pass. */
+  onFundWallet?: () => void;
   /** Overrides the translated title. */
   title?: string;
   /** When given, the header shows the Chat | Guided switch. */
@@ -67,7 +72,7 @@ export function dishNamesOf(state: Pick<ConversationState, 'turns' | 'cards' | '
   return [...names];
 }
 
-function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeChange, onLanguageChange }: ChatPanelProps) {
+function ChatPanelBody({ controller, onClose, onOpenOrder, onFundWallet, title, mode, onModeChange, onLanguageChange }: ChatPanelProps) {
   const { colors, fonts } = useAssistantTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -84,6 +89,17 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
   const [existing] = useState(() => new Set(state.turns.map((tn) => tn.id)));
   const dishes = useMemo(() => dishNamesOf(state), [state.turns, state.cards, state.menuItems]);
   const chips = [t('chip.1'), t('chip.2'), t('chip.3')];
+
+  // While a pass is needed, its notice stands in place of the message box.
+  const canWrite = passGate(state.pass, now) === 'open';
+  // A message that waited for the pass goes back in the box, for the customer to send.
+  useEffect(() => {
+    if (!canWrite || state.busy) return;
+    const held = controller.takeHeld();
+    if (!held) return;
+    setDraft((d) => d || held.text);
+    setPhoto((p) => p ?? held.photo ?? null);
+  }, [canWrite, state.busy, state.pass.held, controller]);
 
   useEffect(() => {
     const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -106,7 +122,7 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
     >
       <View style={[styles.header, { borderBottomColor: colors.greyLight }]}>
         <Avatar />
-        <Text numberOfLines={1} style={[styles.headerTitle, { fontFamily: fonts.semibold, color: colors.black }]}>{title ?? t('chat.title')}</Text>
+        <Text numberOfLines={2} style={[styles.headerTitle, { fontFamily: fonts.heading ?? fonts.semibold, color: colors.black }]}>{title ?? t('chat.title')}</Text>
         <LanguagePicker
           value={state.language}
           onChange={(l) => {
@@ -119,6 +135,7 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
           <Ionicons name="close" size={24} color={colors.greyDark} />
         </Pressable>
       </View>
+      <PassStatus pass={state.pass} now={now} />
 
       <ScrollView
         ref={scroll}
@@ -131,7 +148,7 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
       >
         {state.turns.length === 0 ? (
           <FadeSlideIn>
-            <Text style={[styles.emptyTitle, { fontFamily: fonts.semibold, color: colors.black }]}>{t('chat.emptyTitle')}</Text>
+            <Text style={[styles.emptyTitle, { fontFamily: fonts.heading ?? fonts.semibold, color: colors.black }]}>{t('chat.emptyTitle')}</Text>
             <Text style={[styles.intro, { fontFamily: fonts.regular, color: colors.greyDark }]}>{t('chat.emptyBody')}</Text>
             <View style={styles.suggestions}>
               {chips.map((s) => (
@@ -169,6 +186,8 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
         ) : null}
       </ScrollView>
 
+      {canWrite ? (
+      <>
       {photo ? <PhotoPreview photo={photo} onRemove={() => setPhoto(null)} /> : null}
       {photoError ? <Text style={[styles.photoError, { color: colors.error, fontFamily: fonts.regular }]}>{photoError}</Text> : null}
       {draft.length >= MAX_MESSAGE_CHARS ? (
@@ -204,6 +223,10 @@ function ChatPanelBody({ controller, onClose, onOpenOrder, title, mode, onModeCh
           <Ionicons name="arrow-up" size={20} color={colors.white} />
         </Pressable>
       </View>
+      </>
+      ) : (
+        <PassPanel controller={controller} pass={state.pass} now={now} onFundWallet={onFundWallet} bottomInset={Math.max(insets.bottom, 12)} />
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -237,15 +260,13 @@ function Avatar() {
 /** The finished reply: paragraphs 8 apart, bold dish names and prices, tabular figures for prices. */
 function ReplyBody({ text, dishes }: { text: string; dishes: string[] }) {
   const { colors, fonts } = useAssistantTheme();
-  const regular = fonts.replyRegular ?? fonts.regular;
-  const bold = fonts.replyBold ?? fonts.bold;
   const paragraphs = formatReply(text, dishes);
   return (
     <View>
       {paragraphs.map((spans, i) => (
-        <Text key={i} style={[styles.reply, { fontFamily: regular, color: colors.black }, i < paragraphs.length - 1 && styles.paragraphGap]}>
+        <Text key={i} sample={text} style={[styles.reply, { fontFamily: fonts.regular, color: colors.black }, i < paragraphs.length - 1 && styles.paragraphGap]}>
           {spans.map((s, j) => (
-            <Text key={j} style={s.bold ? [{ fontFamily: bold }, s.price && styles.tabular] : undefined}>
+            <Text key={j} sample={text} style={s.bold ? [{ fontFamily: fonts.bold }, s.price && styles.tabular] : undefined}>
               {s.text}
             </Text>
           ))}
@@ -327,7 +348,7 @@ function TurnView({ turn, cards, tracking, controller, now, dishes, onOpenOrder,
                 text={reply}
                 animate={animate}
                 hint={t('motion.tapToShow')}
-                style={[styles.reply, { fontFamily: fonts.replyRegular ?? fonts.regular, color: colors.black }]}
+                style={[styles.reply, { fontFamily: fonts.regular, color: colors.black }]}
                 renderDone={() => <ReplyBody text={reply} dishes={dishes} />}
               />
             </FadeSlideIn>
