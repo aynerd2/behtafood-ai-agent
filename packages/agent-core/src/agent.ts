@@ -99,21 +99,27 @@ export class Agent {
     this.#onScope?.(event);
   }
 
+  /**
+   * `answered` is true only when the model's own in-scope words were shown.
+   * Errors, limits and the fixed texts (redirect, health refusal, "couldn't
+   * answer") are false. A host that charges for answers must charge on
+   * `answered` alone.
+   */
   async handleMessage(
     ctx: CustomerContext,
     input: { sessionId?: string; text: string; imageDataUrl?: string; language?: AssistantLanguage },
     emit: (e: TimelineEvent) => void,
-  ): Promise<{ sessionId: string }> {
+  ): Promise<{ sessionId: string; answered: boolean }> {
     const session = this.#session(ctx, input.sessionId);
     emit({ type: 'session', sessionId: session.id });
     // The photo is used for this message only; afterwards the conversation keeps
     // a note instead, so it is never stored or sent to the model again.
     let photoMessage: ChatMessage | undefined;
-    const finish = () => {
+    const finish = (answered = false) => {
       if (photoMessage) photoMessage.content = `${text}\n[The customer sent a photo with this message. It is not kept.]`;
       const s = this.usage.session(session.id);
       emit({ type: 'done', modelCalls: s.modelCalls, costUsd: s.costUsd });
-      return { sessionId: session.id };
+      return { sessionId: session.id, answered };
     };
 
     const language = input.language ?? 'auto';
@@ -190,8 +196,11 @@ export class Agent {
           args = {};
         }
         let shown: string;
+        let answered = false;
         if (args.in_scope === true && typeof args.text === 'string') {
-          shown = sanitizeReply(args.text) || say('fallbackReply');
+          const reply = sanitizeReply(args.text);
+          answered = reply.trim() !== '';
+          shown = reply || say('fallbackReply');
         } else {
           this.#scopeEvent(final && args.in_scope === false ? 'out_of_scope' : 'missing_flag');
           for (const id of proposedThisTurn) this.proposals.cancel(ctx, id);
@@ -201,7 +210,7 @@ export class Agent {
         // other tool calls in that same message never run.
         session.messages.push({ role: 'assistant', content: shown });
         emit({ type: 'reply', text: shown });
-        return finish();
+        return finish(answered);
       }
       session.messages.push(response.message);
 
