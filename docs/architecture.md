@@ -45,6 +45,7 @@ This repo holds `agent-core`, `assistant-ui` and a mock API. Behtafood's private
 ## The private Behtafood side (not in this repo)
 
 - **Adapter:** implements `BehtafoodPort` by calling Behtafood's existing endpoints over loopback with the customer's own login token, so pricing, validation, double-order protection and the wallet debit run unchanged. One read (pricing a whole cart) reuses the existing pricing service read-only, because no endpoint prices a cart; a test checks the quote equals the charged total.
+- **Assistant pass (wallet fee):** the Backend may charge for answers. It counts an answer only when `handleMessage` returns `answered: true`, which means the model's own in-scope reply was shown. Errors, limits and fixed texts return `false`. It passes `paid: true` for a customer with a running pass, so the daily spend caps do not stop an answer they paid for. Keep both when changing the agent loop.
 - **Routes:** the routes above, plus a timeline the app polls once a second (`GET /api/agent/runs/:id/events?after=N`). All return 404 unless `AGENT_ENABLED=true`, which is off by default.
 - **Customer app:** mounts the assistant only when its own flag is on. In Guided mode the real app screens follow the agent's successful steps, with every highlight labelled "Behtafood AI is viewing…". Guided mode never taps Pay or Place order and never edits the customer's cart.
 - **Practice server only:** a local in-memory server with fake data, and a script that plays the restaurant and rider for demos. Both refuse to run in production.

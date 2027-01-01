@@ -257,6 +257,22 @@ describe('rule 6: rate limit, 8 model calls per message, daily spend cap', () =>
     assert.equal(model.calls, 2);
     assert.ok(next.events.some((e) => e.type === 'error' && e.code === 'spend_cap'));
   });
+
+  test('a paid answer is not stopped by the spend caps, is still metered, and keeps the call limit', async () => {
+    for (const caps of [{ customerDailyCapUsd: 0.02 }, { globalDailyCapUsd: 0.02 }]) {
+      const model = new FnModel(
+        () => ({ content: null, tool_calls: [toolCall('get_menu', { restaurant_id: 'rst_fountain' })] }),
+        'muse-spark-1.3',
+        { promptTokens: 10_000, cachedTokens: 0, completionTokens: 1000, reasoningTokens: 0 },
+      );
+      const h = harness({ model, usage: new UsageMeter(caps) });
+      const events: any[] = [];
+      await h.agent.handleMessage(ADA, { text: 'anything', paid: true }, (e) => events.push(e));
+      assert.equal(model.calls, MAX_MODEL_CALLS_PER_MESSAGE);
+      assert.ok(events.some((e) => e.type === 'error' && e.code === 'call_cap'));
+      assert.ok(h.agent.usage.spentToday(ADA.customerId) > 0.1);
+    }
+  });
 });
 
 describe('rule 7: nudges are templated, limited, own active order only, logged', () => {

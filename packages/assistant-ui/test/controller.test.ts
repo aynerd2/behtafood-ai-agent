@@ -53,6 +53,13 @@ class FakeClient implements AgentClient {
     if (s instanceof AgentApiError) throw s;
     return { orderId, reference: 'ORD-ABC-123', riderAssigned: false, updatedAt: '', stageSince: '', delay: null, modelCalls: 6, ...s } as any;
   }
+  reports: { runId: string; reason: string }[] = [];
+  reportError?: AgentApiError;
+  async report(runId: string, reason: string) {
+    this.reports.push({ runId, reason });
+    if (this.reportError) throw this.reportError;
+    return { reportId: 'rep_1', alreadyReported: false };
+  }
   async nudge(orderId: string, party: 'vendor' | 'rider') {
     this.nudges.push({ orderId, party });
     return { sent: true, text: party === 'vendor' ? 'Reminder sent to the restaurant.' : 'Reminder sent to the rider.' };
@@ -305,6 +312,38 @@ describe('AssistantController', () => {
   });
 });
 
+describe('report this reply', () => {
+  test('sends the run id and reason once, and only for a finished reply', async () => {
+    const { client, c } = setup();
+    client.batches = [happyRun()];
+    await c.send('rice');
+    const turn = c.getState().turns[0]!;
+    assert.ok(turn.reply, 'the happy run ends with a reply');
+    await c.reportReply(turn.id, 'wrong');
+    assert.deepEqual(client.reports, [{ runId: turn.runId, reason: 'wrong' }]);
+    assert.equal(c.getState().turns[0]!.report, 'sent');
+    await c.reportReply(turn.id, 'offensive'); // already sent: nothing more
+    assert.equal(client.reports.length, 1);
+    await c.reportReply('no-such-turn', 'wrong');
+    await c.reportReply(turn.id, 'bogus' as any);
+    assert.equal(client.reports.length, 1);
+  });
+
+  test('a failed report can be tried again', async () => {
+    const { client, c } = setup();
+    client.batches = [happyRun()];
+    await c.send('rice');
+    const id = c.getState().turns[0]!.id;
+    client.reportError = new AgentApiError('network', 'offline');
+    await c.reportReply(id, 'unsafe');
+    assert.equal(c.getState().turns[0]!.report, 'failed');
+    client.reportError = undefined;
+    await c.reportReply(id, 'unsafe');
+    assert.equal(c.getState().turns[0]!.report, 'sent');
+    assert.equal(client.reports.length, 2);
+  });
+});
+
 describe('createAgentClient', () => {
   const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -324,12 +363,15 @@ describe('createAgentClient', () => {
     await client.events('run_1', 3);
     await client.approve('prop_1');
     await client.check('prop_1');
+    await client.report('run_1', 'wrong');
     assert.deepEqual(calls.map((c) => c.url), [
       'http://10.0.0.2:7001/api/agent/chat',
       'http://10.0.0.2:7001/api/agent/runs/run_1/events?after=3',
       'http://10.0.0.2:7001/api/agent/approve',
       'http://10.0.0.2:7001/api/agent/check',
+      'http://10.0.0.2:7001/api/agent-reports',
     ]);
+    assert.deepEqual(JSON.parse(String(calls[4]!.init.body)), { runId: 'run_1', reason: 'wrong' });
     for (const c of calls) assert.equal((c.init.headers as Record<string, string>).Authorization, 'Bearer tok');
     assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { text: 'hi', sessionId: 'ses_1', language: 'auto' });
   });

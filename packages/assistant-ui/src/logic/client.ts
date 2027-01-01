@@ -8,6 +8,9 @@
 //   POST {api}/agent/cancel                 -> { cancelled }
 //   GET  {api}/agent/orders/:id/status      -> TrackingSnapshot (no model call)
 //   POST {api}/agent/nudge                  -> ReminderResult
+//   POST {api}/agent-reports                -> { reportId, alreadyReported }
+//        (outside /agent, so a reply can still be reported after the
+//        assistant is switched off)
 
 import type { AssistantLanguage } from './language';
 import type { ReminderParty, ReminderResult, TrackingSnapshot } from './tracking';
@@ -41,7 +44,12 @@ export interface AgentClient {
   orderStatus(orderId: string): Promise<TrackingSnapshot>;
   /** A fixed, polite reminder to the restaurant or rider. */
   nudge(orderId: string, party: ReminderParty): Promise<ReminderResult>;
+  /** Report the assistant's reply in one run. The server copies the reply text itself. */
+  report(runId: string, reason: ReportReason): Promise<{ reportId: string; alreadyReported: boolean }>;
 }
+
+export const REPORT_REASONS = ['wrong', 'offensive', 'unsafe', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export interface AgentClientOptions {
   /** The app's API base, e.g. http://192.168.0.2:7001/api */
@@ -72,7 +80,7 @@ function kindFor(status: number): AgentApiErrorKind {
 }
 
 export function createAgentClient(opts: AgentClientOptions): AgentClient {
-  const base = `${opts.apiUrl.replace(/\/+$/, '')}/agent`;
+  const base = opts.apiUrl.replace(/\/+$/, '');
   const doFetch = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 30_000;
 
@@ -108,7 +116,7 @@ export function createAgentClient(opts: AgentClientOptions): AgentClient {
   return {
     chat: (text, sessionId, imageDataUrl, language) => {
       const addressId = opts.getAddressId?.();
-      return request('POST', '/chat', {
+      return request('POST', '/agent/chat', {
         text,
         ...(addressId ? { addressId } : {}),
         ...(sessionId ? { sessionId } : {}),
@@ -116,11 +124,12 @@ export function createAgentClient(opts: AgentClientOptions): AgentClient {
         language: language ?? 'auto',
       });
     },
-    events: (runId, after) => request('GET', `/runs/${encodeURIComponent(runId)}/events?after=${after}`),
-    approve: (proposalId) => request('POST', '/approve', { proposalId }),
-    cancel: (proposalId) => request('POST', '/cancel', { proposalId }),
-    check: (proposalId) => request('POST', '/check', { proposalId }),
-    orderStatus: (orderId) => request('GET', `/orders/${encodeURIComponent(orderId)}/status`),
-    nudge: (orderId, party) => request('POST', '/nudge', { orderId, party }),
+    events: (runId, after) => request('GET', `/agent/runs/${encodeURIComponent(runId)}/events?after=${after}`),
+    approve: (proposalId) => request('POST', '/agent/approve', { proposalId }),
+    cancel: (proposalId) => request('POST', '/agent/cancel', { proposalId }),
+    check: (proposalId) => request('POST', '/agent/check', { proposalId }),
+    orderStatus: (orderId) => request('GET', `/agent/orders/${encodeURIComponent(orderId)}/status`),
+    nudge: (orderId, party) => request('POST', '/agent/nudge', { orderId, party }),
+    report: (runId, reason) => request('POST', '/agent-reports', { runId, reason }),
   };
 }

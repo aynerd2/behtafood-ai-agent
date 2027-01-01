@@ -58,6 +58,7 @@ export interface MenuChoiceEntry {
 }
 
 export type TurnStatus = 'sending' | 'running' | 'finished' | 'failed';
+export type ReportStatus = 'sending' | 'sent' | 'failed';
 
 export interface Turn {
   id: string;
@@ -70,6 +71,8 @@ export interface Turn {
   carts: CartCardData[];
   proposalIds: string[];
   reply?: string;
+  /** "Report this reply": sending, sent (thanked), or failed (can try again). */
+  report?: ReportStatus;
   error?: { code?: string; message: string };
   /** The photo sent with this message (shown as a thumbnail; kept in the app only). */
   photo?: string;
@@ -111,6 +114,15 @@ export function startTurn(s: ConversationState, turnId: string, userText: string
 export function turnAccepted(s: ConversationState, turnId: string, r: { runId: string; sessionId: string | null }): ConversationState {
   const next = updateTurn(s, turnId, (t) => ({ ...t, runId: r.runId, status: 'running' }));
   return r.sessionId ? { ...next, sessionId: r.sessionId } : next;
+}
+
+/** Only a finished reply from the server (it has a run) can be reported, once. */
+export function canReport(t: Turn): boolean {
+  return !!t.runId && !!t.reply && t.status === 'finished' && t.report !== 'sending' && t.report !== 'sent';
+}
+
+export function reportUpdated(s: ConversationState, turnId: string, report: ReportStatus): ConversationState {
+  return updateTurn(s, turnId, (t) => ({ ...t, report }));
 }
 
 export function turnFailed(s: ConversationState, turnId: string, message: string): ConversationState {
